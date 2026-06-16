@@ -1,0 +1,88 @@
+services:
+
+  # ── PostgreSQL ──────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB:       flowpilot
+      POSTGRES_USER:     flowpilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flowpilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── faster-whisper (självhostad transkribering, EU-resident) ────────────────
+  whisper:
+    image: fedirz/faster-whisper-server:latest-cpu
+    environment:
+      WHISPER__MODEL: large-v3
+      WHISPER__LANGUAGE: sv
+    ports:
+      - "9000:8000"
+    volumes:
+      - recordings_data:/recordings
+      - whisper_models:/root/.cache/huggingface
+    # OBS: Byt till latest-cuda om GPU finns tillgänglig
+
+  # ── n8n (workflow-orchestration) ───────────────────────────────────────────
+  n8n:
+    image: n8nio/n8n:latest
+    ports:
+      - "5678:5678"
+    environment:
+      N8N_BASIC_AUTH_ACTIVE:   "true"
+      N8N_BASIC_AUTH_USER:     ${N8N_USER:-admin}
+      N8N_BASIC_AUTH_PASSWORD: ${N8N_PASSWORD:-changeme}
+      WEBHOOK_URL:             http://localhost:5678
+      # FlowPilot-specifika variabler (läses av workflowen)
+      WHISPER_URL:             http://whisper:8000
+      AZURE_OPENAI_ENDPOINT:   ${AZURE_OPENAI_ENDPOINT}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-gpt-4o}
+      AZURE_OPENAI_API_KEY:    ${AZURE_OPENAI_API_KEY}
+      FLOWPILOT_API_URL:       http://api:8080
+      N8N_INBOUND_SECRET:      ${N8N_INBOUND_SECRET}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      # Importera workflow automatiskt vid uppstart
+      - ./n8n:/home/node/.n8n/import:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ── FlowPilot.Api (.NET) ────────────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: FlowPilot.Api/Dockerfile
+    ports:
+      - "5000:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: >-
+        Host=postgres;Port=5432;Database=flowpilot;
+        Username=flowpilot;Password=${POSTGRES_PASSWORD:-changeme}
+      Whisper__BaseUrl:          http://whisper:8000
+      AzureOpenAi__Endpoint:     ${AZURE_OPENAI_ENDPOINT}
+      AzureOpenAi__ApiKey:       ${AZURE_OPENAI_API_KEY}
+      AzureOpenAi__DeploymentId: ${AZURE_OPENAI_DEPLOYMENT:-gpt-4o}
+      N8n__RecordingUploadedWebhookUrl: http://n8n:5678/webhook/recording-uploaded
+      N8n__OutboundSecret:       ${N8N_OUTBOUND_SECRET}
+      N8n__InboundSecret:        ${N8N_INBOUND_SECRET}
+      FileStore__BasePath:       /recordings
+    volumes:
+      - recordings_data:/recordings
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  recordings_data:
+  whisper_models:
+  n8n_data:

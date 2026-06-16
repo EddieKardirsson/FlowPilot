@@ -1,0 +1,111 @@
+{
+  "name": "FlowPilot \u2013 Efterarbete",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "recording-uploaded",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "fp-wh-001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 300],
+      "webhookId": "flowpilot-recording-uploaded"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.WHISPER_URL }}/transcribe",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={{ JSON.stringify({ audio_file_path: '/recordings/' + $json.body.fileKey, language: 'sv', diarize: true, task: 'transcribe' }) }}"
+      },
+      "id": "fp-wh-002",
+      "name": "Transcribe",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.AZURE_OPENAI_ENDPOINT + '/openai/deployments/' + $env.AZURE_OPENAI_DEPLOYMENT + '/chat/completions?api-version=2024-02-15-preview' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "api-key",      "value": "={{ $env.AZURE_OPENAI_API_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={{ JSON.stringify({ messages: [{ role: 'system', content: 'Du \u00e4r ett AI-st\u00f6d f\u00f6r FlowPilots s\u00e4ljs\u00f6d. Analysera transkriptet av ett kundsamtal p\u00e5 svenska och extrahera strukturerad information f\u00f6r CRM-uppdatering.\\n\\nOBLIGATORISKA REGLER:\\n1. Extrahera BARA det som explicit s\u00e4gs i samtalet. Hitta INTE p\u00e5 \u00e5taganden, datum, priser eller kontaktuppgifter.\\n2. Om du \u00e4r os\u00e4ker p\u00e5 ett v\u00e4rde: s\u00e4tt confidenceScore under 0.7.\\n3. Till\u00e5tna fieldKey-v\u00e4rden (INGA andra till\u00e5ts): deal_value, close_time, next_activity_date, stage_id, contact_phone, contact_email, contact_name, title.\\n4. Returnera ALLTID giltig JSON och inget annat \u2013 inga kommentarer, ingen f\u00f6rklaringstext utanf\u00f6r JSON.\\n\\nCRM-ANTECKNING (crmNote): Koncis sammanfattning p\u00e5 svenska av samtalet \u2013 vad diskuterades, eventuella beslut och n\u00e4sta steg. Max 200 ord.\\n\\nMEJLUTKAST (emailDraft): Professionellt uppf\u00f6ljningsmejl p\u00e5 svenska. B\u00f6rja med \\'Hej [namn],\\' om namnet n\u00e4mns. Max 5 meningar. Summera \u00f6verenskomna punkter och f\u00f6resl\u00e5 n\u00e4sta steg.\\n\\nRETURFORMAT (exakt detta schema, inga avvikelser):\\n{\"crmNote\":\"...\",\"emailDraft\":\"...\",\"fieldSuggestions\":[{\"fieldKey\":\"...\",\"proposedValue\":\"...\",\"confidenceScore\":0.0}]}' }, { role: 'user', content: 'Transkript av kundsamtal:\\n\\n' + $('Transcribe').item.json.text }], temperature: 0.1, max_tokens: 1500, response_format: { type: 'json_object' } }) }}"
+      },
+      "id": "fp-wh-003",
+      "name": "Extract",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// ── Parse LLM-svaret och bygg ingest-payload ──────────────────────────────\n\n// Webhook-data (recordingId, fileKey, uploaderEmail)\nconst webhookBody = $('Webhook').first().json.body;\n\n// Transkript från faster-whisper\nconst transcriptData = $('Transcribe').first().json;\n\n// LLM-svar från Azure OpenAI\nconst rawContent = $('Extract').first().json.choices[0].message.content;\n\n// Strip markdown-kodblock om GPT ändå lade in ett (händer trots json_object-läget)\nlet content = rawContent.trim();\nif (content.startsWith('```')) {\n  content = content.replace(/^```(?:json)?\\n?/, '').replace(/\\n?```$/, '').trim();\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(content);\n} catch (e) {\n  throw new Error(\n    'LLM returnerade ogiltig JSON: ' + e.message +\n    '\\n\\nRåtext (max 500 tecken): ' + content.substring(0, 500)\n  );\n}\n\n// Vitlista – samma som FieldWhitelist.cs i FlowPilot.Core\nconst ALLOWED_FIELDS = new Set([\n  'deal_value', 'close_time', 'next_activity_date', 'stage_id',\n  'contact_phone', 'contact_email', 'contact_name', 'title'\n]);\n\nconst fieldSuggestions = Array.isArray(parsed.fieldSuggestions)\n  ? parsed.fieldSuggestions\n      .filter(fs => {\n        if (!ALLOWED_FIELDS.has(fs.fieldKey)) {\n          // Logga för felsökning men kasta inte – hoppa bara över fältet\n          console.warn('Ogiltig fieldKey från LLM (hoppas över):', fs.fieldKey);\n          return false;\n        }\n        return true;\n      })\n      .map(fs => ({\n        fieldKey:        String(fs.fieldKey  || ''),\n        proposedValue:   String(fs.proposedValue || ''),\n        confidenceScore: Math.min(1, Math.max(0, Number(fs.confidenceScore) || 0))\n      }))\n  : [];\n\nconst ingestPayload = {\n  recordingId:         webhookBody.recordingId,\n  transcriptText:      typeof transcriptData.text === 'string' ? transcriptData.text : '',\n  transcriptConfidence: typeof transcriptData.confidence === 'number' ? transcriptData.confidence : 0.0,\n  crmNote:             typeof parsed.crmNote   === 'string' ? parsed.crmNote   : '',\n  emailDraft:          typeof parsed.emailDraft === 'string' ? parsed.emailDraft : '',\n  fieldSuggestions\n};\n\nreturn [{ json: ingestPayload }];\n"
+      },
+      "id": "fp-wh-004",
+      "name": "ParseAndBuild",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FLOWPILOT_API_URL }}/api/drafts/ingest",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "X-N8n-Secret", "value": "={{ $env.N8N_INBOUND_SECRET }}" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "body": "={{ JSON.stringify($json) }}"
+      },
+      "id": "fp-wh-005",
+      "name": "Ingest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [1160, 300]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook":      { "main": [[{ "node": "Transcribe",    "type": "main", "index": 0 }]] },
+    "Transcribe":   { "main": [[{ "node": "Extract",       "type": "main", "index": 0 }]] },
+    "Extract":      { "main": [[{ "node": "ParseAndBuild", "type": "main", "index": 0 }]] },
+    "ParseAndBuild":{ "main": [[{ "node": "Ingest",        "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true,
+    "executionTimeout": 300
+  },
+  "staticData": null,
+  "meta": { "templateCredsSetupCompleted": false },
+  "versionId": "flowpilot-v1-efterarbete",
+  "id": "flowpilot-efterarbete",
+  "tags": [{ "name": "flowpilot", "createdAt": "2026-01-01T00:00:00.000Z" }]
+}
