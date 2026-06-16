@@ -1,2 +1,6 @@
 <Solution>
+  <Project Path="FlowPilot.Api/FlowPilot.Api.csproj" />
+  <Project Path="FlowPilot.Core/FlowPilot.Core.csproj" />
+  <Project Path="FlowPilot.Infrastructure/FlowPilot.Infrastructure.csproj" />
+  <Project Path="FlowPilot.Tests/FlowPilot.Tests.csproj" />
 </Solution>
