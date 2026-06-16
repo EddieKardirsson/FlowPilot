@@ -1,0 +1,40 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+appsettings.*.local.json
+appsettings.Development.json
+
+# Secrets
+.env
+.env.*
+secrets.json
+**/secrets.json
+
+# User secrets (dotnet user-secrets)
+**/Properties/launchSettings.json
+
+# Node / frontend
+node_modules/
+dist/
+.vite/
+*.local
+
+# n8n local data
+n8n/.n8n/
+n8n/data/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Rider / VS Code
+.idea/
+.vscode/
+*.rsuser
+
+# Test results
+TestResults/
+coverage/
