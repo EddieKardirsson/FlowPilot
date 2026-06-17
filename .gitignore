@@ -5,7 +5,7 @@ obj/
 *.suo
 .vs/
 appsettings.*.local.json
-appsettings.Development.json
+# appsettings.Development.json behålls i repo – innehåller enbart demo-värden, inga riktiga nycklar
 
 # Secrets
 .env
@@ -41,3 +41,9 @@ Thumbs.db
 # Test results
 TestResults/
 coverage/
+
+# Demo SQLite-databas (genereras vid körning)
+*.db
+*.db-shm
+*.db-wal
+demo-uploads/

@@ -1,6 +1,8 @@
 using FlowPilot.Api.Services;
 using FlowPilot.Infrastructure;
+using FlowPilot.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -36,6 +38,22 @@ app.UseExceptionHandler(errApp => errApp.Run(async context =>
 
 if (app.Environment.IsDevelopment())
     app.MapOpenApi();
+
+// Demo/dev: skapa databasschemat automatiskt utan migration (fungerar med SQLite och Postgres)
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    var db       = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var demoMode = app.Configuration.GetValue<bool>("DemoMode");
+    var logger   = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+
+    db.Database.EnsureCreated();
+
+    if (demoMode)
+        logger.LogWarning(
+            "⚠  DEMO-LÄGE aktivt – DemoCrmClient används (ingen riktig Pipedrive-anslutning). " +
+            "Seeda databasen via POST http://localhost:5000/api/demo/seed");
+}
 
 app.UseHttpsRedirection();
 app.MapControllers();

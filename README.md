@@ -11,6 +11,74 @@ innan något skrivs till Pipedrive eller skickas som mejl.
 
 ---
 
+## ⚡ Demo – snabbstart (ingen Azure/n8n krävs)
+
+> Demo-läge är aktivt **by default** i Development-miljön.  
+> SQLite används som databas. DemoCrmClient simulerar Pipedrive lokalt.  
+> Ingen Docker, inga API-nycklar behövs.
+
+### 1. Starta API:t
+
+```bash
+# Från repo-roten – demo-läge aktiveras automatiskt via appsettings.Development.json
+dotnet run --project FlowPilot.Api
+```
+
+API:t skapar `flowpilot-demo.db` automatiskt vid start.  
+Du ser i terminalen: `⚠  DEMO-LÄGE aktivt`
+
+### 2. Seeda demo-data
+
+```bash
+curl -X POST http://localhost:5000/api/demo/seed
+```
+
+Svaret visar tre demo-utkast och inloggnings-ID:n:
+
+```json
+{
+  "loginInstructions": {
+    "sellerIds": ["anna", "björn", "carl"],
+    "url": "http://localhost:3000"
+  }
+}
+```
+
+### 3. Starta frontend
+
+```bash
+cd flowpilot-web
+npm run dev   # → http://localhost:3000
+```
+
+### 4. Logga in och utforska
+
+Ange ett av demo-ID:na när inloggningsskärmen visas:
+
+| Säljar-ID | Scenario |
+|---|---|
+| `anna` | ✅ Matchad deal – normalt godkännandeflöde med konfidensfärger |
+| `björn` | ⚠ Flera deals – kräver manuell deal-länkning innan godkännande |
+| `carl` | 🔒 Won-ändring – `stage_id: won` kräver explicit bekräftelse per fält |
+
+### Stänga av demo-läge (för riktiga nycklar)
+
+Om du har Azure OpenAI-, n8n- och Pipedrive-nycklar sätter du `DemoMode` till `false`
+i `appsettings.Development.json` och konfigurerar övriga tjänster:
+
+```json
+{
+  "DemoMode": false,
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=flowpilot;..."
+  }
+}
+```
+
+Se avsnittet [Kom igång (fullständig setup)](#kom-igång-fullständig-setup) nedan.
+
+---
+
 ## Vad lösningen gör
 
 ```
@@ -76,7 +144,10 @@ FlowPilot/
 
 ---
 
-## Kom igång
+## Kom igång (fullständig setup)
+
+> Krävs enbart om du vill köra med riktiga Azure OpenAI-, n8n- och Pipedrive-nycklar.  
+> För demo: se avsnittet ovan.
 
 ### Förutsättningar
 

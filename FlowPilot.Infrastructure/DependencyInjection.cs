@@ -16,9 +16,17 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // Databas
+        var connStr   = configuration.GetConnectionString("DefaultConnection") ?? "";
+        var demoMode  = configuration.GetValue<bool>("DemoMode");
+
+        // Databas – SQLite i demo/dev, PostgreSQL i produktion
         services.AddDbContext<AppDbContext>(options =>
-            options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
+        {
+            if (demoMode || connStr.Contains(".db", StringComparison.OrdinalIgnoreCase))
+                options.UseSqlite(connStr);
+            else
+                options.UseNpgsql(connStr);
+        });
 
         // Repositories
         services.AddScoped<IDraftRepository, DraftRepository>();
@@ -44,7 +52,12 @@ public static class DependencyInjection
         });
 
         services.AddHttpClient<ILlmClient, AzureOpenAiLlmClient>();
-        services.AddHttpClient<ICrmClient, PipedriveClient>();
+
+        // CRM-klient: DemoCrmClient loggar lokalt, PipedriveClient anropar Pipedrive REST
+        if (demoMode)
+            services.AddScoped<ICrmClient, DemoCrmClient>();
+        else
+            services.AddHttpClient<ICrmClient, PipedriveClient>();
 
         // n8n-utgående HTTP-klient (named client, används av RecordingService)
         services.AddHttpClient("n8n");
