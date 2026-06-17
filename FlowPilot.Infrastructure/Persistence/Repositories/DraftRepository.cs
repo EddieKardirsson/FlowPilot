@@ -14,12 +14,16 @@ public class DraftRepository(AppDbContext db) : IDraftRepository
 
     public async Task<IReadOnlyList<Draft>> GetPendingBySellerIdAsync(
         string sellerId,
-        CancellationToken cancellationToken = default) =>
-        await db.Drafts
+        CancellationToken cancellationToken = default)
+    {
+        // SQLite stöder inte DateTimeOffset i ORDER BY – sortera i minnet istället.
+        // Fungerar med både SQLite (demo) och PostgreSQL (produktion).
+        var drafts = await db.Drafts
             .Include(d => d.FieldSuggestions)
             .Where(d => d.SellerId == sellerId && d.Status == DraftStatus.PendingApproval)
-            .OrderByDescending(d => d.CreatedAt)
             .ToListAsync(cancellationToken);
+        return drafts.OrderByDescending(d => d.CreatedAt).ToList();
+    }
 
     public async Task AddAsync(Draft draft, CancellationToken cancellationToken = default)
     {

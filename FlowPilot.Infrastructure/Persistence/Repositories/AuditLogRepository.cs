@@ -28,9 +28,12 @@ public class AuditLogRepository(AppDbContext db) : IAuditLog
 
     public async Task<IReadOnlyList<AuditLogEntry>> GetByDraftIdAsync(
         Guid draftId,
-        CancellationToken cancellationToken = default) =>
-        await db.AuditLogEntries
+        CancellationToken cancellationToken = default)
+    {
+        // SQLite stöder inte DateTimeOffset i ORDER BY – sortera i minnet.
+        var entries = await db.AuditLogEntries
             .Where(a => a.DraftId == draftId)
-            .OrderBy(a => a.OccurredAt)
             .ToListAsync(cancellationToken);
+        return entries.OrderBy(a => a.OccurredAt).ToList();
+    }
 }
