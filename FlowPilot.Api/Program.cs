@@ -13,8 +13,11 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddScoped<IRecordingService, RecordingService>();
 builder.Services.AddScoped<IDraftService, DraftService>();
 
-// Controllers + OpenAPI
-builder.Services.AddControllers();
+// Controllers + OpenAPI – enums serialiseras som strings (t.ex. "PendingApproval" inte 0)
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+        options.JsonSerializerOptions.Converters.Add(
+            new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
