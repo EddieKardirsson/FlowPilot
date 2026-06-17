@@ -19,7 +19,7 @@ public class DemoCrmClient(ILogger<DemoCrmClient> logger) : ICrmClient
             new CrmContact("contact-001", "Erik Lindgren", "erik.lindgren@sveaexempel.se"),
             [new CrmDeal("deal-001", "SveaTech Enterprise 2026", "qualified", 2, "owner-anna", 245_000)]
         ),
-        ["björn@demo.flowpilot"] = (
+        ["bjorn@demo.flowpilot"] = (
             new CrmContact("contact-002", "Maria Johansson", "maria.j@techbolag.se"),
             [
                 new CrmDeal("deal-002", "TechBolag Cloud Migration", "proposal", 3, "owner-bjorn", 89_000),

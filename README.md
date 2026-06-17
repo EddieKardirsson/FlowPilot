@@ -39,7 +39,7 @@ Svaret visar tre demo-utkast och inloggnings-ID:n:
 ```json
 {
   "loginInstructions": {
-    "sellerIds": ["anna", "björn", "carl"],
+    "sellerIds": ["anna", "bjorn", "carl"],
     "url": "http://localhost:3000"
   }
 }
@@ -59,7 +59,7 @@ Ange ett av demo-ID:na när inloggningsskärmen visas:
 | Säljar-ID | Scenario |
 |---|---|
 | `anna` | ✅ Matchad deal – normalt godkännandeflöde med konfidensfärger |
-| `björn` | ⚠ Flera deals – kräver manuell deal-länkning innan godkännande |
+| `bjorn` | ⚠ Flera deals – kräver manuell deal-länkning innan godkännande |
 | `carl` | 🔒 Won-ändring – `stage_id: won` kräver explicit bekräftelse per fält |
 
 ### Stänga av demo-läge (för riktiga nycklar)

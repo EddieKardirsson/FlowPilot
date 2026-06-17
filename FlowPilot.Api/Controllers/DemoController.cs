@@ -70,7 +70,7 @@ public class DemoController(
 
         // ── Scenario 2: Flera deals – kräver manuell länkning ──────────────
         // Visa: MultipleDeals-varning, link-deal-formulär, sedan godkänn
-        var r2 = await CreateRecording("björn@demo.flowpilot", "björn", cancellationToken);
+        var r2 = await CreateRecording("bjorn@demo.flowpilot", "bjorn", cancellationToken);
         var d2 = await draftService.IngestAsync(new DraftIngestRequest(
             RecordingId: r2.Id,
             TranscriptText:
@@ -131,7 +131,7 @@ public class DemoController(
             message = "Demo-databasen seedades. Logga in med säljar-ID nedan och utforska utkasten.",
             loginInstructions = new
             {
-                sellerIds = new[] { "anna", "björn", "carl" },
+                sellerIds = new[] { "anna", "bjorn", "carl" },
                 url       = "http://localhost:3000"
             },
             drafts = results
