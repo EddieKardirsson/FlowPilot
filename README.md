@@ -22,10 +22,11 @@ innan något skrivs till Pipedrive eller skickas som mejl.
 ```bash
 # Från repo-roten – demo-läge aktiveras automatiskt via appsettings.Development.json
 dotnet run --project FlowPilot.Api
+# API körs på http://localhost:5000 (låst via Properties/launchSettings.json)
 ```
 
 API:t skapar `flowpilot-demo.db` automatiskt vid start.  
-Du ser i terminalen: `⚠  DEMO-LÄGE aktivt`
+Du ser i terminalen: `⚠  DEMO-LÄGE aktivt – DemoCrmClient används`
 
 ### 2. Seeda demo-data
 
