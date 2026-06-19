@@ -8,9 +8,10 @@ import {
   updateDraft,
 } from '../api/client';
 import { AiBadge } from '../components/AiBadge';
-import { ConfidenceBadge } from '../components/ConfidenceBadge';
-import { DraftStatusBadge, FieldStatusBadge, MatchStatusBadge } from '../components/StatusBadge';
+import { FieldSuggestionCard } from '../components/FieldSuggestionCard';
+import { DraftStatusBadge, MatchStatusBadge } from '../components/StatusBadge';
 import type { DraftDetailDto } from '../types';
+import { hasDuplicateFieldKeys } from '../utils/fieldSuggestions';
 
 interface Props {
   draftId: string;
@@ -185,52 +186,33 @@ export function DraftDetailPage({ draftId, onBack }: Props) {
       {draft.fieldSuggestions.length > 0 && (
         <section className="card">
           <div className="card-header">
-            <h2>Fältförslag till Pipedrive</h2>
+            <h2>Föreslagna uppdateringar i Pipedrive</h2>
             <AiBadge />
           </div>
           <p className="card-hint">
-            Granska varje förslag. Fält markerade med ⚠ kräver extra uppmärksamhet
-            och/eller explicit bekräftelse.
+            AI föreslår att dessa uppgifter uppdateras efter samtalet. Granska varje
+            punkt och kryssa i de som stämmer innan du godkänner hela utkastet.
           </p>
 
-          <table className="field-table">
-            <thead>
-              <tr>
-                <th>Fält</th>
-                <th>Nuvarande</th>
-                <th>Föreslaget</th>
-                <th>Konfidens</th>
-                <th>Status</th>
-                {requiresConfirm.length > 0 && <th>Bekräfta</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {[...requiresConfirm, ...needsVerify, ...normal].map(fs => (
-                <tr key={fs.id} className={fs.status === 'NeedsVerification' ? 'row-warning' : ''}>
-                  <td><code>{fs.fieldKey}</code></td>
-                  <td className="value-cell">{fs.currentValue ?? <em>–</em>}</td>
-                  <td className="value-cell proposed">{fs.proposedValue}</td>
-                  <td><ConfidenceBadge score={fs.confidenceScore} /></td>
-                  <td><FieldStatusBadge status={fs.status} /></td>
-                  {requiresConfirm.length > 0 && (
-                    <td>
-                      {fs.status === 'RequiresExplicitConfirmation' ? (
-                        <label className="checkbox-label">
-                          <input
-                            type="checkbox"
-                            checked={confirmedIds.has(fs.id)}
-                            onChange={() => toggleConfirm(fs.id)}
-                            disabled={!isPending}
-                          />
-                          Ja, bekräfta
-                        </label>
-                      ) : <span>–</span>}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {hasDuplicateFieldKeys(draft.fieldSuggestions) && (
+            <div className="alert alert-warning-inline">
+              AI hittade flera möjliga värden för samma fält. Välj vilket alternativ
+              som stämmer – du behöver bara godkänna ett värde per fält.
+            </div>
+          )}
+
+          <div className="field-suggestion-list">
+            {[...requiresConfirm, ...needsVerify, ...normal].map(fs => (
+              <FieldSuggestionCard
+                key={fs.id}
+                suggestion={fs}
+                allSuggestions={draft.fieldSuggestions}
+                isPending={isPending}
+                confirmedIds={confirmedIds}
+                onToggleConfirm={toggleConfirm}
+              />
+            ))}
+          </div>
         </section>
       )}
 
