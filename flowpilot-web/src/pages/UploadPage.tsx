@@ -44,15 +44,17 @@ export function UploadPage({ onBack, onUploaded }: Props) {
       <div className="card" style={{ maxWidth: 560 }}>
         <form onSubmit={handleSubmit} className="form-stack">
           <div className="form-field">
-            <label htmlFor="audioFile">Ljudfil</label>
+            <label htmlFor="audioFile">Inspelning</label>
             <input
               id="audioFile"
               type="file"
-              accept="audio/*"
+              accept="audio/*,video/*"
               ref={fileRef}
               required
             />
-            <span className="field-hint">MP3, M4A, WAV eller liknande</span>
+            <span className="field-hint">
+              Ljud- eller videofiler (MP3, M4A, WAV, MP4, WEBM m.m. – t.ex. Teams, Zoom eller Google Meet)
+            </span>
           </div>
 
           <div className="form-field">
