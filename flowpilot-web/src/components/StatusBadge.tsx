@@ -18,7 +18,7 @@ export function MatchStatusBadge({ status }: MatchStatusProps) {
   const map: Record<MatchStatus, { label: string; cls: string }> = {
     Matched:       { label: '✓ Matchad deal',      cls: 'badge-success' },
     Unmatched:     { label: '⚠ Ingen deal hittad', cls: 'badge-danger'  },
-    MultipleDeals: { label: '⚠ Flera deals',        cls: 'badge-warning' },
+    MultipleDeals: { label: '⚠ Välj affär',           cls: 'badge-warning' },
   };
   const { label, cls } = map[status];
   return <span className={`badge ${cls}`}>{label}</span>;

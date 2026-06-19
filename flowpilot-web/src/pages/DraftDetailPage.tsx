@@ -11,7 +11,7 @@ import { AiBadge } from '../components/AiBadge';
 import { FieldSuggestionCard } from '../components/FieldSuggestionCard';
 import { DraftStatusBadge, MatchStatusBadge } from '../components/StatusBadge';
 import type { DraftDetailDto } from '../types';
-import { hasDuplicateFieldKeys } from '../utils/fieldSuggestions';
+import { formatDealValue, formatStageId, hasDuplicateFieldKeys } from '../utils/fieldSuggestions';
 
 interface Props {
   draftId: string;
@@ -32,8 +32,9 @@ export function DraftDetailPage({ draftId, onBack }: Props) {
   const [confirmedIds, setConfirmedIds] = useState<Set<string>>(new Set());
 
   // Länka deal manuellt
-  const [dealId, setDealId]         = useState('');
-  const [contactId, setContactId]   = useState('');
+  const [selectedDealId, setSelectedDealId] = useState('');
+  const [manualDealId, setManualDealId]     = useState('');
+  const [manualContactId, setManualContactId] = useState('');
 
   // Mejl
   const [emailTo, setEmailTo]       = useState('');
@@ -101,9 +102,14 @@ export function DraftDetailPage({ draftId, onBack }: Props) {
 
   async function handleLinkDeal(e: React.FormEvent) {
     e.preventDefault();
+    const contactId =
+      draft?.pipedriveContactId ?? draft?.matchContact?.id ?? manualContactId;
+    const pipedriveDealId = selectedDealId || manualDealId;
+    if (!pipedriveDealId || !contactId) return;
+
     await doAction(
-      () => linkDeal(draftId, { pipedriveDealId: dealId, pipedriveContactId: contactId }),
-      'Deal kopplad.'
+      () => linkDeal(draftId, { pipedriveDealId, pipedriveContactId: contactId }),
+      'Affären är kopplad.'
     );
   }
 
@@ -151,32 +157,77 @@ export function DraftDetailPage({ draftId, onBack }: Props) {
         </div>
       )}
 
-      {/* ── Länka deal manuellt ── */}
+      {/* ── Välj / koppla affär ── */}
       {needsLink && isPending && (
         <div className="card card-warning">
-          <h3>⚠ Ingen deal matchad automatiskt</h3>
+          <h3>
+            {draft.matchStatus === 'MultipleDeals'
+              ? '⚠ Vilken affär gäller samtalet?'
+              : '⚠ Ingen affär matchad automatiskt'}
+          </h3>
           <p>
             {draft.matchStatus === 'MultipleDeals'
-              ? 'Flera öppna deals hittades för säljaren. Välj rätt deal manuellt.'
-              : 'Ingen deal hittades. Koppla rätt deal för att kunna godkänna utkastet.'}
+              ? 'Flera öppna affärer hittades i Pipedrive. Välj den som samtalet handlade om.'
+              : 'Ingen passande affär hittades. Koppla rätt affär för att kunna godkänna utkastet.'}
           </p>
-          <form onSubmit={handleLinkDeal} className="form-inline">
-            <input
-              type="text"
-              placeholder="Pipedrive Deal-ID"
-              value={dealId}
-              onChange={e => setDealId(e.target.value)}
-              required
-            />
-            <input
-              type="text"
-              placeholder="Pipedrive Kontakt-ID"
-              value={contactId}
-              onChange={e => setContactId(e.target.value)}
-              required
-            />
-            <button type="submit" className="btn btn-secondary" disabled={actionLoading}>
-              Koppla deal
+
+          {draft.matchContact && (
+            <p className="deal-picker-contact">
+              Kontakt: <strong>{draft.matchContact.name}</strong>
+              {draft.matchContact.email && (
+                <span className="deal-picker-contact-email"> ({draft.matchContact.email})</span>
+              )}
+            </p>
+          )}
+
+          <form onSubmit={handleLinkDeal} className="deal-picker-form">
+            {draft.candidateDeals.length > 0 ? (
+              <fieldset className="deal-picker-list">
+                <legend className="sr-only">Välj affär</legend>
+                {draft.candidateDeals.map(deal => (
+                  <label key={deal.id} className="deal-picker-option">
+                    <input
+                      type="radio"
+                      name="selectedDeal"
+                      value={deal.id}
+                      checked={selectedDealId === deal.id}
+                      onChange={() => setSelectedDealId(deal.id)}
+                      required={draft.candidateDeals.length > 0}
+                    />
+                    <span className="deal-picker-option-body">
+                      <span className="deal-picker-option-title">{deal.title}</span>
+                      <span className="deal-picker-option-meta">
+                        {formatDealValue(deal.value)} · {formatStageId(deal.stageId)}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            ) : (
+              <div className="form-inline">
+                <input
+                  type="text"
+                  placeholder="Pipedrive Deal-ID"
+                  value={manualDealId}
+                  onChange={e => setManualDealId(e.target.value)}
+                  required
+                />
+                <input
+                  type="text"
+                  placeholder="Pipedrive Kontakt-ID"
+                  value={manualContactId}
+                  onChange={e => setManualContactId(e.target.value)}
+                  required
+                />
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="btn btn-secondary"
+              disabled={actionLoading || (draft.candidateDeals.length > 0 && !selectedDealId)}
+            >
+              Koppla vald affär
             </button>
           </form>
         </div>
@@ -293,7 +344,7 @@ export function DraftDetailPage({ draftId, onBack }: Props) {
             className="btn btn-primary"
             onClick={handleApprove}
             disabled={actionLoading || needsLink}
-            title={needsLink ? 'Koppla en deal innan du kan godkänna' : undefined}
+            title={needsLink ? 'Koppla en affär innan du kan godkänna' : undefined}
           >
             {actionLoading ? 'Arbetar…' : '✓ Godkänn och skriv till Pipedrive'}
           </button>

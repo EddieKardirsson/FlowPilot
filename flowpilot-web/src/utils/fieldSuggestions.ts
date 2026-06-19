@@ -36,6 +36,14 @@ const WHITELISTED_FIELDS = new Set([
   'label', 'expected_close_date', 'probability',
 ]);
 
+export function formatStageId(stageId: string): string {
+  return STAGE_LABELS[stageId.toLowerCase()] ?? stageId;
+}
+
+export function formatDealValue(value: number): string {
+  return `${value.toLocaleString('sv-SE')} kr`;
+}
+
 export function getFieldLabel(fieldKey: string): string {
   return FIELD_LABELS[fieldKey.toLowerCase()]
     ?? fieldKey.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());

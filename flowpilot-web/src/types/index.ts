@@ -28,6 +28,19 @@ export interface FieldSuggestionDto {
   status: FieldSuggestionStatus;
 }
 
+export interface CrmContactDto {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface CrmDealCandidateDto {
+  id: string;
+  title: string;
+  stageId: string;
+  value: number;
+}
+
 export interface DraftSummaryDto {
   id: string;
   recordingId: string;
@@ -48,6 +61,8 @@ export interface DraftDetailDto {
   crmNote: string;
   emailDraft: string | null;
   fieldSuggestions: FieldSuggestionDto[];
+  matchContact: CrmContactDto | null;
+  candidateDeals: CrmDealCandidateDto[];
   createdAt: string;
 }
 

@@ -74,7 +74,7 @@ public class DraftService(
         await recordingRepository.UpdateAsync(recording, cancellationToken);
 
         logger.LogInformation("Utkast {DraftId} skapat för säljare {SellerId}.", draft.Id, draft.SellerId);
-        return ToDetailDto(draft);
+        return await ToDetailDtoAsync(draft, cancellationToken);
     }
 
     // ── Hämta ──────────────────────────────────────────────────────────────────
@@ -90,7 +90,7 @@ public class DraftService(
         Guid id, string sellerId, CancellationToken cancellationToken = default)
     {
         var draft = await GetOwnedDraftAsync(id, sellerId, cancellationToken);
-        return ToDetailDto(draft);
+        return await ToDetailDtoAsync(draft, cancellationToken);
     }
 
     // ── Redigera ───────────────────────────────────────────────────────────────
@@ -295,12 +295,43 @@ public class DraftService(
         d.FieldSuggestions.Count(fs => fs.Status == FieldSuggestionStatus.Proposed),
         d.CreatedAt);
 
-    private static DraftDetailDto ToDetailDto(Draft d) => new(
-        d.Id, d.RecordingId, d.Status, d.MatchStatus,
-        d.PipedriveContactId, d.PipedriveDealId,
-        d.CrmNote, d.EmailDraft,
-        d.FieldSuggestions.Select(fs => new FieldSuggestionDto(
-            fs.Id, fs.FieldKey, fs.ProposedValue, fs.CurrentValue,
-            fs.ConfidenceScore, fs.Status)).ToList(),
-        d.CreatedAt);
+    private async Task<DraftDetailDto> ToDetailDtoAsync(Draft d, CancellationToken cancellationToken)
+    {
+        CrmContactDto? matchContact = null;
+        IReadOnlyList<CrmDealCandidateDto> candidateDeals = [];
+
+        if (d.MatchStatus is MatchStatus.MultipleDeals or MatchStatus.Unmatched)
+        {
+            var recording = await recordingRepository.GetByIdAsync(d.RecordingId, cancellationToken);
+            if (recording is not null)
+            {
+                var contacts = await crmClient.FindContactsByEmailAsync(
+                    recording.UploaderEmail, cancellationToken);
+
+                if (contacts.Count > 0)
+                {
+                    matchContact = ToContactDto(contacts[0]);
+                    var contactId = d.PipedriveContactId ?? contacts[0].Id;
+                    var deals = await crmClient.GetOpenDealsForContactAsync(contactId, cancellationToken);
+                    candidateDeals = deals.Select(ToDealDto).ToList();
+                }
+            }
+        }
+
+        return new DraftDetailDto(
+            d.Id, d.RecordingId, d.Status, d.MatchStatus,
+            d.PipedriveContactId, d.PipedriveDealId,
+            d.CrmNote, d.EmailDraft,
+            d.FieldSuggestions.Select(fs => new FieldSuggestionDto(
+                fs.Id, fs.FieldKey, fs.ProposedValue, fs.CurrentValue,
+                fs.ConfidenceScore, fs.Status)).ToList(),
+            matchContact, candidateDeals,
+            d.CreatedAt);
+    }
+
+    private static CrmContactDto ToContactDto(CrmContact c) =>
+        new(c.Id, c.Name, c.Email);
+
+    private static CrmDealCandidateDto ToDealDto(CrmDeal d) =>
+        new(d.Id, d.Title, d.StageId, d.Value);
 }

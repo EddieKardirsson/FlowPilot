@@ -28,6 +28,14 @@ public record DraftSummaryDto(
     int PendingFieldSuggestions,
     DateTimeOffset CreatedAt);
 
+public record CrmContactDto(string Id, string Name, string Email);
+
+public record CrmDealCandidateDto(
+    string Id,
+    string Title,
+    string StageId,
+    decimal Value);
+
 public record DraftDetailDto(
     Guid Id,
     Guid RecordingId,
@@ -38,6 +46,8 @@ public record DraftDetailDto(
     string CrmNote,
     string? EmailDraft,
     IReadOnlyList<FieldSuggestionDto> FieldSuggestions,
+    CrmContactDto? MatchContact,
+    IReadOnlyList<CrmDealCandidateDto> CandidateDeals,
     DateTimeOffset CreatedAt);
 
 public record FieldSuggestionDto(
